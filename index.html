@@ -696,7 +696,7 @@ function insertChord() {
   onEdit();
 }
 
-// ── lyrics.ovh Import ────────────────────────────────────────────────────────
+// ── lrclib.net Import ────────────────────────────────────────────────────────
 
 async function fetchLyrics() {
   const title  = document.getElementById('searchTrack').value.trim();
@@ -710,15 +710,16 @@ async function fetchLyrics() {
   setStatus('Fetching lyrics…', 'loading');
 
   try {
-    const url  = `https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(title)}`;
+    const url  = `https://lrclib.net/api/search?track_name=${encodeURIComponent(title)}&artist_name=${encodeURIComponent(artist)}`;
     const data = await fetch(url).then(r => r.json());
 
-    if (data.error || !data.lyrics) {
+    const result = Array.isArray(data) && data.find(r => r.plainLyrics);
+    if (!result) {
       setStatus('Lyrics not found — try adjusting the artist or title spelling.', 'error');
       return;
     }
 
-    const doc = `{title: ${title}}\n{artist: ${artist}}\n\n${data.lyrics.trim()}`;
+    const doc = `{title: ${result.trackName || title}}\n{artist: ${result.artistName || artist}}\n\n${result.plainLyrics.trim()}`;
     editorSet(doc, 0);
     onEdit();
 
