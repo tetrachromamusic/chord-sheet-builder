@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chord Sheet Builder</title>
+  <style>
+    /* ── Reset ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      background: #eef0f4;
+      color: #1a1a1a;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      background: #1e2235;
+      color: #fff;
+      padding: 11px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    header h1 { font-size: 16px; font-weight: 600; letter-spacing: -0.2px; }
+    header .spacer { flex: 1; }
+
+    /* ── Layout ── */
+    .app-body { flex: 1; display: flex; overflow: hidden; }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 268px;
+      flex-shrink: 0;
+      background: #fff;
+      border-right: 1px solid #dde1ea;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+    .sb-block { padding: 14px 16px; border-bottom: 1px solid #f0f0f4; }
+    .sb-block:last-child { border-bottom: none; }
+    .sb-label {
+      display: block;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: #aaa;
+      margin-bottom: 8px;
+    }
+
+    /* ── Inputs ── */
+    input[type="text"], input[type="password"] {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      font-size: 13px;
+      font-family: inherit;
+      background: #fafafa;
+      transition: border-color 0.15s;
+    }
+    input:focus { outline: none; border-color: #4a7fc1; background: #fff; }
+    .input-row { display: flex; gap: 6px; margin-top: 6px; }
+    .input-row input { flex: 1; min-width: 0; }
+
+    /* ── Buttons ── */
+    button { font-family: inherit; cursor: pointer; border: none; border-radius: 5px; font-weight: 500; transition: background 0.15s; }
+    .btn-primary { background: #4a7fc1; color: #fff; padding: 7px 14px; font-size: 13px; }
+    .btn-primary:hover { background: #3a6db5; }
+    .btn-sm { padding: 6px 12px; font-size: 12px; background: #4a7fc1; color: #fff; }
+    .btn-sm:hover { background: #3a6db5; }
+    .btn-outline {
+      background: transparent; color: rgba(255,255,255,0.85);
+      border: 1.5px solid rgba(255,255,255,0.35);
+      padding: 6px 14px; font-size: 13px;
+    }
+    .btn-outline:hover { background: rgba(255,255,255,0.1); }
+    .btn-ghost {
+      background: transparent; color: #4a7fc1;
+      border: 1.5px solid #4a7fc1;
+      padding: 6px 12px; font-size: 12px; width: 100%;
+      margin-top: 8px;
+    }
+    .btn-ghost:hover { background: #f0f4ff; }
+
+    /* ── Import tabs ── */
+    .import-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .imp-tabs { display: flex; gap: 3px; }
+    .imp-tab { font-family: inherit; font-size: 10px; font-weight: 700; text-transform: uppercase;
+               letter-spacing: 0.5px; padding: 3px 8px; border: 1px solid #e0e0e8; border-radius: 4px;
+               background: #f4f5f8; color: #aaa; cursor: pointer; transition: all 0.1s; }
+    .imp-tab.active { background: #4a7fc1; color: #fff; border-color: #4a7fc1; }
+    .imp-tab:hover:not(.active) { background: #e8edf8; color: #4a7fc1; }
+
+    /* ── Chord inserter ── */
+    .chord-row { display: flex; gap: 6px; }
+    .chord-row input { flex: 1; min-width: 0; font-family: 'SF Mono', 'Menlo', monospace; }
+
+    /* ── Search results ── */
+    #searchResults { margin-top: 10px; }
+    .result-item {
+      padding: 8px 10px; border: 1px solid #eee; border-radius: 5px;
+      margin-bottom: 4px; cursor: pointer; transition: all 0.1s;
+    }
+    .result-item:hover { background: #f0f4ff; border-color: #4a7fc1; }
+    .result-title { font-weight: 600; font-size: 13px; }
+    .result-artist { font-size: 11px; color: #888; margin-top: 1px; }
+    .msg { font-size: 12px; padding: 6px 0; }
+    .msg.loading { color: #999; }
+    .msg.success { color: #2a8a60; }
+    .msg.error   { color: #c0392b; }
+
+    /* ── Syntax help ── */
+    .syntax-box {
+      font-size: 11px; font-family: 'SF Mono', 'Menlo', 'Courier New', monospace;
+      color: #999; line-height: 2; background: #f8f8fb;
+      padding: 10px 12px; border-radius: 5px;
+    }
+    .syntax-box .kw { color: #4a7fc1; font-weight: 600; }
+
+    /* ── Foldout (details/summary) ── */
+    details > summary {
+      list-style: none;
+      display: flex; align-items: center; gap: 6px;
+      cursor: pointer; user-select: none;
+    }
+    details > summary::-webkit-details-marker { display: none; }
+    details > summary .sb-label { margin-bottom: 0; }
+    details > summary .caret {
+      font-size: 10px; color: #ccc; margin-left: auto;
+      transition: transform 0.15s;
+    }
+    details[open] > summary .caret { transform: rotate(90deg); }
+    details > .details-body { margin-top: 10px; }
+
+    /* ── Work area ── */
+    .work-area { flex: 1; display: flex; overflow: hidden; }
+
+    /* ── Editor pane ── */
+    .editor-pane { flex: 1; display: flex; flex-direction: column; border-right: 1px solid #dde1ea; min-width: 180px; }
+    .pane-header {
+      background: #f4f5f8; border-bottom: 1px solid #dde1ea;
+      padding: 7px 14px; font-size: 10px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.9px; color: #bbb;
+      display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+    }
+    #editor {
+      flex: 1; resize: none; border: none; outline: none;
+      padding: 18px 20px;
+      font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
+      font-size: 13px; line-height: 1.75; background: #fafbfc; color: #333; tab-size: 4;
+    }
+
+    /* ── Preview pane ── */
+    .preview-pane { flex: 1; display: flex; flex-direction: column; background: #fff; min-width: 180px; }
+    .preview-scroll { flex: 1; overflow-y: auto; }
+
+    /* ── Chord sheet typography ── */
+    #preview {
+      --cs-font: 15px;
+      --cs-leading: 1.65;
+      --cs-gap: 24px;
+      padding: 44px 52px; max-width: 760px;
+    }
+
+    .cs-title  { font-size: 26px; font-weight: 700; color: #111; letter-spacing: -0.5px; margin-bottom: 3px; }
+    .cs-artist { font-size: 13px; color: #999; margin-bottom: 6px; }
+    .cs-key    { font-size: 12px; color: #4a7fc1; font-weight: 600; margin-bottom: 28px; }
+
+    .cs-section {
+      font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 1.3px; color: #4a7fc1;
+      margin-top: var(--cs-gap); margin-bottom: 8px;
+    }
+
+    .cs-line   { display: block; margin-bottom: 3px; white-space: nowrap; overflow: visible; }
+    .cs-spacer { display: block; height: calc(var(--cs-gap) * 0.65); }
+
+    /* Each segment: chord stacked above its lyric */
+    .seg { display: inline-flex; flex-direction: column; vertical-align: bottom; }
+
+    .seg .ch {
+      font-weight: 700; font-size: calc(var(--cs-font) - 1px); color: #1a1a2e;
+      line-height: 1.35; min-height: 1.35em;
+      white-space: nowrap; padding-right: 6px;
+    }
+    .seg .ly {
+      font-size: var(--cs-font); line-height: var(--cs-leading); white-space: pre;
+    }
+
+    /* ── Chart / bar-line layout ── */
+    .cs-chart-row { margin-bottom: 12px; }
+    .cs-chart-chords { display: grid; align-items: baseline; }
+    .cs-chart-lyrics  { display: grid; margin-bottom: 4px; }
+    .cs-chart-cell { min-width: 0; }
+    .cs-chart-cell-end { white-space: nowrap; }
+    .cs-bar-chord {
+      font-weight: 700; font-size: calc(var(--cs-font) - 1px);
+      color: #1a1a2e; white-space: nowrap;
+    }
+    .cs-barline { color: #888; font-weight: 400; margin-right: 2px; user-select: none; }
+    .cs-bar-lyric {
+      font-size: var(--cs-font); line-height: var(--cs-leading);
+      color: #333; white-space: nowrap; padding-right: 10px;
+    }
+
+    /* ── Insert bar (editor pane) ── */
+    .insert-bar {
+      background: #f4f5f8; border-bottom: 1px solid #dde1ea;
+      padding: 5px 12px; display: flex; align-items: center;
+      gap: 6px; flex-shrink: 0;
+    }
+    .ib-input {
+      font-family: 'SF Mono', 'Menlo', monospace;
+      font-size: 12px; padding: 4px 8px;
+      border: 1px solid #ddd; border-radius: 5px;
+      background: #fff; width: 100px; min-width: 0;
+    }
+    .ib-input:focus { outline: none; border-color: #4a7fc1; }
+    .tb-btn    { font-family: inherit; font-size: 12px; font-weight: 500;
+                 padding: 4px 9px; border: 1px solid #dde; border-radius: 4px;
+                 background: #fff; color: #555; cursor: pointer; transition: all 0.1s; }
+    .tb-btn:hover { background: #f0f4ff; border-color: #4a7fc1; color: #4a7fc1; }
+    .tb-btn-apply { background: #4a7fc1; color: #fff; border-color: #4a7fc1; }
+    .tb-btn-apply:hover { background: #3a6db5; color: #fff; border-color: #3a6db5; }
+    .tb-div    { width: 1px; height: 18px; background: #dde1ea; margin: 0 2px; }
+
+    /* ── Sidebar Key & Transpose ── */
+    .sb-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+    .sb-row:last-of-type { margin-bottom: 0; }
+    .sb-row-label { font-size: 11px; color: #aaa; white-space: nowrap; min-width: 28px; }
+    .sb-select { font-family: inherit; font-size: 12px; padding: 5px 4px;
+                 border: 1px solid #ddd; border-radius: 5px;
+                 background: #fafafa; color: #333; cursor: pointer; flex: 1; min-width: 0; }
+    .sb-select:focus { outline: none; border-color: #4a7fc1; }
+
+    /* ── Editor chord quick bar ── */
+    .chord-quick-bar {
+      background: #f4f5f8; border-bottom: 1px solid #dde1ea;
+      padding: 4px 12px; display: flex; align-items: center;
+      gap: 8px; flex-shrink: 0; flex-wrap: wrap; min-height: 34px;
+    }
+    .chord-quick-bar .cp-tabs { margin-top: 0; gap: 3px; }
+    .chord-quick-bar .cp-tab  { padding: 2px 7px; font-size: 10px; }
+    .chord-quick-bar .cp-pills { margin-top: 0; min-height: 0; flex: 1; }
+    .cq-bar-div { width: 1px; height: 16px; background: #dde1ea; flex-shrink: 0; }
+
+    /* ── Chord palette (sidebar) ── */
+    .word-nav { display: flex; gap: 6px; margin-top: 7px; }
+    .wn-btn { flex: 1; font-family: inherit; font-size: 12px; font-weight: 500;
+              padding: 5px 4px; border: 1px solid #ddd; border-radius: 5px;
+              background: #fafafa; color: #555; cursor: pointer; transition: all 0.1s; }
+    .wn-btn:hover { background: #f0f4ff; border-color: #4a7fc1; color: #4a7fc1; }
+
+    .cp-tabs { display: flex; gap: 4px; margin-top: 10px; }
+    .cp-tab { flex: 1; font-family: inherit; font-size: 11px; font-weight: 600;
+              padding: 4px 4px; border: 1px solid #e0e0e8; border-radius: 5px;
+              background: #f4f5f8; color: #999; cursor: pointer; transition: all 0.1s; }
+    .cp-tab.active { background: #4a7fc1; color: #fff; border-color: #4a7fc1; }
+    .cp-tab:hover:not(.active) { background: #e8edf8; color: #4a7fc1; border-color: #c0cce0; }
+
+    .cp-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; min-height: 28px; }
+    .cp-pill { font-family: 'SF Mono', 'Menlo', monospace;
+               font-size: 11px; font-weight: 600; padding: 3px 9px;
+               border: 1px solid #d0d5e0; border-radius: 12px;
+               background: #fff; color: #444; cursor: pointer; transition: all 0.1s; }
+    .cp-pill:hover { background: #4a7fc1; color: #fff; border-color: #4a7fc1; }
+    .cp-empty { font-size: 11px; color: #ccc; font-style: italic; }
+
+    /* ── Layout controls ── */
+    .setting-row { margin-bottom: 10px; }
+    .setting-row:last-child { margin-bottom: 0; }
+    .setting-row .setting-label {
+      display: flex; justify-content: space-between;
+      font-size: 11px; color: #999; margin-bottom: 3px;
+    }
+    .setting-row .setting-label span { color: #4a7fc1; font-weight: 600; }
+    .setting-row input[type="range"] { width: 100%; accent-color: #4a7fc1; cursor: pointer; }
+
+    /* ── Print ── */
+    @media print {
+      @page { margin: 2cm 2.5cm; }
+
+      body { background: #fff; overflow: visible; height: auto; }
+
+      header, .sidebar, .editor-pane, .insert-bar, .chord-quick-bar, .pane-header { display: none !important; }
+
+      .app-body, .work-area { overflow: visible; height: auto; display: block; }
+      .preview-pane { width: 100%; display: block; }
+      .preview-scroll { overflow: visible; }
+
+      #preview { padding: 0; max-width: 100%; }
+
+      .cs-section { color: #000; -webkit-print-color-adjust: exact; }
+      .seg .ch { color: #000; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Chord Sheet Builder</h1>
+  <div class="spacer"></div>
+  <button class="btn-outline" onclick="openTxtFile()">Open</button>
+  <button class="btn-outline" onclick="saveAsTxt()">Save .txt</button>
+  <button class="btn-outline" onclick="window.print()">Print / PDF</button>
+</header>
+
+<div class="app-body">
+
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+
+    <div class="sb-block">
+      <div class="import-header">
+        <span class="sb-label" style="margin-bottom:0">Import Lyrics</span>
+        <div class="imp-tabs">
+          <button class="imp-tab active" data-tab="search" onclick="switchImportTab('search')">Search</button>
+          <button class="imp-tab"        data-tab="url"    onclick="switchImportTab('url')">URL</button>
+        </div>
+      </div>
+      <div id="impSearch">
+        <input type="text" id="searchTrack"  placeholder="Song title" onkeydown="if(event.key==='Enter') fetchLyrics()">
+        <div class="input-row">
+          <input type="text" id="searchArtist" placeholder="Artist"   onkeydown="if(event.key==='Enter') fetchLyrics()">
+          <button class="btn-sm" onclick="fetchLyrics()">Import</button>
+        </div>
+      </div>
+      <div id="impUrl" style="display:none; margin-top:4px">
+        <input type="text" id="urlInput" placeholder="Paste a lyrics page URL…"
+               onkeydown="if(event.key==='Enter') fetchFromUrl()">
+        <div class="input-row" style="margin-top:6px">
+          <button class="btn-sm" style="width:100%" onclick="fetchFromUrl()">Import from URL</button>
+        </div>
+        <div style="margin-top:5px; font-size:10px; color:#bbb; line-height:1.5;">
+          Works with AZLyrics, Genius, Lyrics.com. Sites using JS rendering (e.g. Musixmatch) may not work.
+        </div>
+      </div>
+      <div id="searchResults"></div>
+    </div>
+
+    <div class="sb-block">
+      <span class="sb-label">Key &amp; Transpose</span>
+      <div class="sb-row">
+        <span class="sb-row-label">Key</span>
+        <select id="keyNote" class="sb-select"></select>
+        <select id="keyQuality" class="sb-select">
+          <option value="major">Major</option>
+          <option value="minor">Minor</option>
+        </select>
+      </div>
+      <div class="sb-row">
+        <span class="sb-row-label">To</span>
+        <select id="transposeNote" class="sb-select"></select>
+        <select id="transposeQuality" class="sb-select">
+          <option value="major">Major</option>
+          <option value="minor">Minor</option>
+        </select>
+      </div>
+      <button class="btn-primary" style="width:100%; margin-top:6px" onclick="transposeToKey()">Apply Transpose</button>
+    </div>
+
+    <div class="sb-block">
+      <details>
+        <summary>
+          <span class="sb-label">ChordPro Format</span>
+          <span class="caret">&#9654;</span>
+        </summary>
+        <div class="details-body syntax-box">
+          <span class="kw">{title: Song Name}</span><br>
+          <span class="kw">{artist: Artist}</span><br>
+          <span class="kw">{key: G Minor}</span><br>
+          <span class="kw"># Verse 1</span><br>
+          <span class="kw">[Am7]</span>Lyrics <span class="kw">[D]</span>here<br>
+          <br>bar chart (two rows):<br>
+          <span class="kw">|[Em]|[G]|[D]|[C]|</span><br>
+          <span class="kw">|lyric one|lyric two|lyr|ric|</span><br>
+          <br>or mixed single row:<br>
+          <span class="kw">|[Am7]</span>lyric<span class="kw">|[D]</span>lyric<span class="kw">|</span><br>
+          <br>blank line = section break<br>
+          Tab key = indent line
+        </div>
+      </details>
+    </div>
+
+    <div class="sb-block">
+      <details>
+        <summary>
+          <span class="sb-label">Layout</span>
+          <span class="caret">&#9654;</span>
+        </summary>
+        <div class="details-body">
+          <div class="setting-row">
+            <div class="setting-label">Font size <span id="fontSizeVal"></span></div>
+            <input type="range" id="ctrlFontSize" min="11" max="22" step="1">
+          </div>
+          <div class="setting-row">
+            <div class="setting-label">Line spacing <span id="leadingVal"></span></div>
+            <input type="range" id="ctrlLeading" min="1.2" max="2.6" step="0.05">
+          </div>
+          <div class="setting-row">
+            <div class="setting-label">Section spacing <span id="gapVal"></span></div>
+            <input type="range" id="ctrlGap" min="8" max="56" step="4">
+          </div>
+          <div class="setting-row">
+            <div class="setting-label">Chart: bars per line <span id="barsPerLineVal"></span></div>
+            <input type="range" id="ctrlBarsPerLine" min="1" max="8" step="1">
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <div class="sb-block" style="margin-top:auto;">
+      <button class="btn-ghost" onclick="clearSheet()">Clear Sheet</button>
+    </div>
+
+  </aside>
+
+  <!-- ── Editor + Preview ── -->
+  <div class="work-area">
+
+    <div class="editor-pane">
+      <div class="pane-header">ChordPro Editor</div>
+
+      <div class="insert-bar">
+        <input type="text" id="chordInput" class="ib-input" placeholder="e.g. Am7" maxlength="10"
+               onkeydown="if(event.key==='Enter') insertChord()">
+        <button class="tb-btn tb-btn-apply" onmousedown="event.preventDefault()" onclick="insertChord()">Insert</button>
+        <div class="tb-div"></div>
+        <button class="tb-btn" onmousedown="event.preventDefault()" onclick="moveCursorByWord('back')">← Word</button>
+        <button class="tb-btn" onmousedown="event.preventDefault()" onclick="moveCursorByWord('fwd')">Word →</button>
+      </div>
+
+      <div class="chord-quick-bar">
+        <div class="cp-tabs">
+          <button class="cp-tab active" data-palette="top"      onmousedown="event.preventDefault()" onclick="switchPalette('top')">Top</button>
+          <button class="cp-tab"        data-palette="pop"      onmousedown="event.preventDefault()" onclick="switchPalette('pop')">Pop</button>
+          <button class="cp-tab"        data-palette="jazz"     onmousedown="event.preventDefault()" onclick="switchPalette('jazz')">Jazz</button>
+          <button class="cp-tab"        data-palette="diatonic" onmousedown="event.preventDefault()" onclick="switchPalette('diatonic')">Diatonic</button>
+        </div>
+        <div class="cq-bar-div"></div>
+        <div id="chordPaletteRow" class="cp-pills"></div>
+      </div>
+
+      <textarea id="editor" spellcheck="false" oninput="onEdit()"
+        placeholder="{title: Song Title}&#10;{artist: Artist Name}&#10;&#10;# Verse 1&#10;[Am7]Lyrics go [D]here&#10;&#10;# Chorus&#10;[G]More [Em]lyrics [C]here"></textarea>
+    </div>
+
+    <div class="preview-pane">
+      <div class="pane-header">
+        Preview
+        <button class="btn-sm" onclick="window.print()">Print</button>
+      </div>
+      <div class="preview-scroll">
+        <div id="preview"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── Persistence ──────────────────────────────────────────────────────────────
+
+const editorEl = document.getElementById('editor');
+
+editorEl.value = localStorage.getItem('cs_draft') || '';
+
+// Track last cursor position so inserts from outside the editor land correctly
+let savedStart = 0, savedEnd = 0;
+function saveCursor() { savedStart = editorEl.selectionStart; savedEnd = editorEl.selectionEnd; }
+editorEl.addEventListener('keyup',   saveCursor);
+editorEl.addEventListener('mouseup', saveCursor);
+editorEl.addEventListener('input',   saveCursor);
+editorEl.addEventListener('click',   saveCursor);
+
+function onEdit() {
+  localStorage.setItem('cs_draft', editorEl.value);
+  renderPreview();
+  updateChordPalette();
+}
+
+// ── ChordPro Parser ──────────────────────────────────────────────────────────
+
+function parseChordPro(text) {
+  const lines = text.split('\n');
+  const elements = [];
+  const meta = { title: '', artist: '', key: '' };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    let m;
+    if ((m = line.match(/^\{title:\s*(.+)\}$/i)))  { meta.title  = m[1].trim(); continue; }
+    if ((m = line.match(/^\{artist:\s*(.+)\}$/i))) { meta.artist = m[1].trim(); continue; }
+    if ((m = line.match(/^\{key:\s*(.+)\}$/i)))    { meta.key    = m[1].trim(); continue; }
+    if (/^\{[^}]+\}$/.test(line.trim()))           { continue; }  // ignore other directives
+
+    if (line.startsWith('#')) {
+      elements.push({ type: 'section', text: line.slice(1).trim() });
+      continue;
+    }
+    if (line.trim() === '') {
+      elements.push({ type: 'spacer' });
+      continue;
+    }
+    if (isBarLine(line)) {
+      // Two-row format: chord-only line followed immediately by lyric-only bar line
+      const hasChords = /\[/.test(line);
+      const nextLine  = i + 1 < lines.length ? lines[i + 1] : null;
+      if (hasChords && nextLine && isBarLine(nextLine) && !/\[/.test(nextLine)) {
+        elements.push({ type: 'barline', bars: parseBarLinePair(line, nextLine) });
+        i++; // consume the lyric row
+      } else {
+        elements.push({ type: 'barline', bars: parseBarLine(line) });
+      }
+      continue;
+    }
+    elements.push({ type: 'line', segments: parseSegments(line) });
+  }
+
+  return { meta, elements };
+}
+
+function parseSegments(line) {
+  const segs = [];
+  const re = /\[([^\]]+)\]/g;
+  let last = 0, m;
+
+  while ((m = re.exec(line)) !== null) {
+    const pre = line.slice(last, m.index);
+    if (pre) {
+      if (segs.length === 0) segs.push({ chord: '', lyric: pre });
+      else segs[segs.length - 1].lyric += pre;
+    }
+    segs.push({ chord: m[1], lyric: '' });
+    last = m.index + m[0].length;
+  }
+
+  const tail = line.slice(last);
+  if (tail) {
+    if (segs.length === 0) segs.push({ chord: '', lyric: tail });
+    else segs[segs.length - 1].lyric += tail;
+  }
+
+  return segs.length ? segs : [{ chord: '', lyric: line }];
+}
+
+// ── Renderer ─────────────────────────────────────────────────────────────────
+
+function renderPreview() {
+  const { meta, elements } = parseChordPro(editorEl.value);
+  let html = '';
+
+  if (meta.title)  html += `<div class="cs-title">${esc(meta.title)}</div>`;
+  if (meta.artist) html += `<div class="cs-artist">${esc(meta.artist)}</div>`;
+  if (meta.key)    html += `<div class="cs-key">${esc(meta.key)}</div>`;
+
+  for (const el of elements) {
+    if (el.type === 'spacer') {
+      html += `<span class="cs-spacer"></span>`;
+
+    } else if (el.type === 'section') {
+      html += `<div class="cs-section">${esc(el.text)}</div>`;
+
+    } else if (el.type === 'barline') {
+      html += renderBarRow(el.bars, layout.barsPerLine || 4);
+
+    } else if (el.type === 'line') {
+      const hasChords = el.segments.some(s => s.chord);
+      html += `<span class="cs-line">`;
+
+      if (!hasChords) {
+        // Plain lyric — no chord row needed
+        const text = el.segments.map(s => s.lyric).join('');
+        html += `<span class="seg"><span class="ly">${esc(text)}</span></span>`;
+      } else {
+        for (const seg of el.segments) {
+          html += `<span class="seg">`;
+          html += `<span class="ch">${esc(seg.chord)}</span>`;
+          // Use non-breaking space so empty lyric segments still render
+          html += `<span class="ly">${esc(seg.lyric) || '\u00A0'}</span>`;
+          html += `</span>`;
+        }
+      }
+
+      html += `</span>`;
+    }
+  }
+
+  document.getElementById('preview').innerHTML = html;
+}
+
+function esc(s) {
+  return String(s)
+    .replace(/&/g,  '&amp;')
+    .replace(/</g,  '&lt;')
+    .replace(/>/g,  '&gt;')
+    .replace(/"/g,  '&quot;');
+}
+
+// ── Bar / Chart rendering ─────────────────────────────────────────────────────
+
+function isBarLine(line) {
+  return (line.match(/\|/g) || []).length >= 2;
+}
+
+// Two-row bar format: chords on one line, lyrics on the next, aligned by bar index
+function parseBarLinePair(chordLine, lyricLine) {
+  const chordParts = chordLine.split('|');
+  const lyricParts = lyricLine.split('|');
+  const bars = [];
+  const end = chordParts[chordParts.length - 1].trim() === ''
+    ? chordParts.length - 1 : chordParts.length;
+  for (let i = 1; i < end; i++) {
+    const part   = chordParts[i];
+    const chords = [];
+    const re     = /\[([^\]]+)\]/g;
+    let   m;
+    while ((m = re.exec(part)) !== null) chords.push(m[1]);
+    const lyric = (lyricParts[i] !== undefined) ? lyricParts[i].trim() : '';
+    bars.push({ chords, lyric });
+  }
+  return bars;
+}
+
+function parseBarLine(line) {
+  const parts = line.split('|');
+  const end   = parts[parts.length - 1].trim() === '' ? parts.length - 1 : parts.length;
+  const bars  = [];
+  for (let i = 1; i < end; i++) {
+    const part   = parts[i];
+    const chords = [];
+    const re     = /\[([^\]]+)\]/g;
+    let m;
+    while ((m = re.exec(part)) !== null) chords.push(m[1]);
+    bars.push({ chords, lyric: part.replace(/\[([^\]]+)\]/g, '').trim() });
+  }
+  return bars;
+}
+
+function renderBarRow(bars, n) {
+  let html = '';
+  for (let i = 0; i < bars.length; i += n) {
+    const chunk = bars.slice(i, i + n);
+    while (chunk.length < n) chunk.push({ chords: [], lyric: '' });
+    const cols = `repeat(${n}, 1fr) auto`;
+    const cr = chunk.map(b => {
+      const ct = b.chords.map(c => `<span class="cs-bar-chord">${esc(c)}</span>`).join('&thinsp;');
+      return `<div class="cs-chart-cell"><span class="cs-barline">|</span>${ct}</div>`;
+    }).join('') + `<div class="cs-chart-cell-end cs-barline">|</div>`;
+    const lr = chunk.map(b =>
+      `<div class="cs-chart-cell cs-bar-lyric">${esc(b.lyric)}</div>`
+    ).join('') + `<div class="cs-chart-cell-end"></div>`;
+    html += `<div class="cs-chart-row">`;
+    html += `<div class="cs-chart-chords" style="grid-template-columns:${cols}">${cr}</div>`;
+    html += `<div class="cs-chart-lyrics" style="grid-template-columns:${cols}">${lr}</div>`;
+    html += `</div>`;
+  }
+  return html;
+}
+
+// ── Insert Chord at Cursor ───────────────────────────────────────────────────
+
+// Replace editor content via execCommand so the change lands in the native undo stack
+function editorSet(newValue, cursorPos) {
+  editorEl.focus();
+  editorEl.select();
+  document.execCommand('insertText', false, newValue);
+  const pos = cursorPos !== undefined ? cursorPos : editorEl.selectionStart;
+  editorEl.selectionStart = editorEl.selectionEnd = pos;
+  savedStart = savedEnd = pos;
+}
+
+function insertChord() {
+  const chord = document.getElementById('chordInput').value.trim();
+  if (!chord) return;
+
+  const insert = `[${chord}]`;
+  // Restore saved cursor then insert — execCommand preserves native undo
+  editorEl.focus();
+  editorEl.selectionStart = savedStart;
+  editorEl.selectionEnd   = savedEnd;
+  document.execCommand('insertText', false, insert);
+  savedStart = savedEnd = editorEl.selectionStart;
+
+  document.getElementById('chordInput').value = '';
+  onEdit();
+}
+
+// ── lyrics.ovh Import ────────────────────────────────────────────────────────
+
+async function fetchLyrics() {
+  const title  = document.getElementById('searchTrack').value.trim();
+  const artist = document.getElementById('searchArtist').value.trim();
+
+  if (!title || !artist) {
+    setStatus('Both song title and artist are required.', 'error');
+    return;
+  }
+
+  setStatus('Fetching lyrics…', 'loading');
+
+  try {
+    const url  = `https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(title)}`;
+    const data = await fetch(url).then(r => r.json());
+
+    if (data.error || !data.lyrics) {
+      setStatus('Lyrics not found — try adjusting the artist or title spelling.', 'error');
+      return;
+    }
+
+    const doc = `{title: ${title}}\n{artist: ${artist}}\n\n${data.lyrics.trim()}`;
+    editorSet(doc, 0);
+    onEdit();
+
+    setStatus('✓ Lyrics loaded — add chords with [ChordName] in the editor.', 'success');
+
+  } catch (e) {
+    setStatus(`Request failed: ${e.message}`, 'error');
+  }
+}
+
+function setStatus(msg, type) {
+  document.getElementById('searchResults').innerHTML = `<div class="msg ${type}">${msg}</div>`;
+}
+
+// ── Import tab switcher ───────────────────────────────────────────────────────
+
+function switchImportTab(tab) {
+  document.querySelectorAll('.imp-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.getElementById('impSearch').style.display = tab === 'search' ? '' : 'none';
+  document.getElementById('impUrl').style.display    = tab === 'url'    ? '' : 'none';
+  document.getElementById('searchResults').innerHTML = '';
+}
+
+// ── URL import (via Flask proxy) ─────────────────────────────────────────────
+
+async function fetchFromUrl() {
+  const url = document.getElementById('urlInput').value.trim();
+  if (!url) { setStatus('Please paste a URL.', 'error'); return; }
+  setStatus('Fetching lyrics…', 'loading');
+  try {
+    const res  = await fetch('/fetch-url?url=' + encodeURIComponent(url));
+    if (!res.ok) {
+      setStatus('URL import requires the local server — not available in the hosted version.', 'error');
+      return;
+    }
+    const data = await res.json();
+    if (data.error || !data.lyrics) {
+      setStatus(data.error || 'No lyrics found on that page.', 'error');
+      return;
+    }
+    editorSet(data.lyrics.trim(), 0);
+    onEdit();
+    setStatus('✓ Lyrics imported — add chords with [ChordName].', 'success');
+  } catch (e) {
+    setStatus('Request failed: ' + e.message, 'error');
+  }
+}
+
+// ── Save / Open .txt ─────────────────────────────────────────────────────────
+
+function saveAsTxt() {
+  const content = editorEl.value;
+  if (!content.trim()) return;
+  const blob = new Blob([content], { type: 'text/plain' });
+  const a    = document.createElement('a');
+  a.href     = URL.createObjectURL(blob);
+  const m    = content.match(/^\{title:\s*(.+)\}$/im);
+  a.download = m ? m[1].trim().replace(/[^a-z0-9\-_]+/gi, '_') + '.txt' : 'chord_sheet.txt';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function openTxtFile() {
+  const input    = document.createElement('input');
+  input.type     = 'file';
+  input.accept   = '.txt,text/plain';
+  input.onchange = e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader  = new FileReader();
+    reader.onload = ev => { editorSet(ev.target.result, 0); onEdit(); };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+
+// ── Misc ──────────────────────────────────────────────────────────────────────
+
+function clearSheet() {
+  if (!confirm('Clear the current sheet?')) return;
+  editorSet('', 0);
+  onEdit();
+}
+
+// ── Tab key → indent in editor ───────────────────────────────────────────────
+
+editorEl.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  e.preventDefault();
+
+  const start = editorEl.selectionStart;
+  const end   = editorEl.selectionEnd;
+  const val   = editorEl.value;
+  const INDENT = '    '; // 4 spaces
+
+  if (start === end) {
+    // No selection — insert indent at cursor
+    editorEl.value = val.slice(0, start) + INDENT + val.slice(end);
+    editorEl.selectionStart = editorEl.selectionEnd = start + INDENT.length;
+  } else {
+    // Selection — indent every selected line
+    const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+    const lineEnd   = val.indexOf('\n', end - 1);
+    const block     = val.slice(lineStart, lineEnd === -1 ? undefined : lineEnd);
+    const indented  = block.split('\n').map(l => INDENT + l).join('\n');
+    editorEl.value  = val.slice(0, lineStart) + indented + (lineEnd === -1 ? '' : val.slice(lineEnd));
+    editorEl.selectionStart = lineStart;
+    editorEl.selectionEnd   = lineStart + indented.length;
+  }
+
+  onEdit();
+});
+
+// ── Layout controls ──────────────────────────────────────────────────────────
+
+const LAYOUT_DEFAULTS = { fontSize: 15, leading: 1.65, gap: 24, barsPerLine: 4 };
+const layout = { ...LAYOUT_DEFAULTS, ...JSON.parse(localStorage.getItem('cs_layout') || '{}') };
+const preview = document.getElementById('preview');
+
+function applyLayout() {
+  preview.style.setProperty('--cs-font',    layout.fontSize + 'px');
+  preview.style.setProperty('--cs-leading', layout.leading);
+  preview.style.setProperty('--cs-gap',     layout.gap + 'px');
+}
+
+function saveLayout() { localStorage.setItem('cs_layout', JSON.stringify(layout)); }
+
+(function initLayoutControls() {
+  const ctrlFontSize    = document.getElementById('ctrlFontSize');
+  const ctrlLeading     = document.getElementById('ctrlLeading');
+  const ctrlGap         = document.getElementById('ctrlGap');
+  const ctrlBarsPerLine = document.getElementById('ctrlBarsPerLine');
+
+  ctrlFontSize.value    = layout.fontSize;
+  ctrlLeading.value     = layout.leading;
+  ctrlGap.value         = layout.gap;
+  ctrlBarsPerLine.value = layout.barsPerLine;
+
+  function refreshLabels() {
+    document.getElementById('fontSizeVal').textContent    = layout.fontSize + 'px';
+    document.getElementById('leadingVal').textContent     = layout.leading;
+    document.getElementById('gapVal').textContent         = layout.gap + 'px';
+    document.getElementById('barsPerLineVal').textContent = layout.barsPerLine;
+  }
+
+  ctrlFontSize.addEventListener('input', () => {
+    layout.fontSize = +ctrlFontSize.value; refreshLabels(); applyLayout(); saveLayout();
+  });
+  ctrlLeading.addEventListener('input', () => {
+    layout.leading = +ctrlLeading.value;   refreshLabels(); applyLayout(); saveLayout();
+  });
+  ctrlGap.addEventListener('input', () => {
+    layout.gap = +ctrlGap.value;           refreshLabels(); applyLayout(); saveLayout();
+  });
+  ctrlBarsPerLine.addEventListener('input', () => {
+    layout.barsPerLine = +ctrlBarsPerLine.value; refreshLabels(); renderPreview(); saveLayout();
+  });
+
+  refreshLabels();
+  applyLayout();
+})();
+
+// ── Chord transposition ──────────────────────────────────────────────────────
+
+const SHARP_SCALE = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const FLAT_SCALE  = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+const NOTE_NAMES  = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+
+// Populate note selects
+(function() {
+  const opts = NOTE_NAMES.map(n => `<option value="${n}">${n}</option>`).join('');
+  document.getElementById('keyNote').innerHTML       = opts;
+  document.getElementById('transposeNote').innerHTML = opts;
+
+  // Pre-populate from {key:} directive if present
+  const m = editorEl.value.match(/^\{key:\s*([A-G][#b]?)\s*(major|minor)?\s*\}$/im);
+  if (m) {
+    const n = m[1], q = (m[2] || 'major').toLowerCase();
+    if (NOTE_NAMES.includes(n)) document.getElementById('keyNote').value = n;
+    document.getElementById('keyQuality').value = q;
+  } else {
+    document.getElementById('keyNote').value = 'G';
+  }
+  document.getElementById('transposeNote').value = document.getElementById('keyNote').value;
+})();
+
+function noteIndex(note) {
+  const s = SHARP_SCALE.indexOf(note);
+  return s !== -1 ? s : FLAT_SCALE.indexOf(note);
+}
+
+function noteAt(idx, useFlats) {
+  return (useFlats ? FLAT_SCALE : SHARP_SCALE)[((idx % 12) + 12) % 12];
+}
+
+function shouldUseFlats(note, quality) {
+  const mj = new Set(['F','Bb','Eb','Ab','Db','Gb']);
+  const mn = new Set(['D','G','C','F','Bb','Eb']);
+  return (quality === 'minor' ? mn : mj).has(note);
+}
+
+function transposeRoot(root, semitones, useFlats) {
+  const idx = noteIndex(root);
+  return idx === -1 ? root : noteAt(idx + semitones, useFlats);
+}
+
+function transposeChordStr(chord, semitones, useFlats) {
+  // Slash chord bass note e.g. G/B
+  const slash = chord.match(/^(.+?)\/([A-G][#b]?)$/);
+  if (slash) {
+    return transposeChordStr(slash[1], semitones, useFlats)
+         + '/' + transposeRoot(slash[2], semitones, useFlats);
+  }
+  const root = chord.match(/^([A-G][#b]?)(.*)/);
+  if (!root) return chord;
+  return transposeRoot(root[1], semitones, useFlats) + root[2];
+}
+
+function doTranspose(semitones, toNote, toQuality) {
+  if (semitones === 0) return;
+  const useFlats = shouldUseFlats(toNote, toQuality);
+
+  let text = editorEl.value.replace(/\[([^\]]+)\]/g, (_, chord) =>
+    '[' + transposeChordStr(chord, semitones, useFlats) + ']'
+  );
+
+  // Keep {key:} directive in sync
+  const label = toQuality === 'minor' ? 'Minor' : 'Major';
+  if (/^\{key:[^}]*\}$/im.test(text)) {
+    text = text.replace(/^\{key:[^}]*\}$/im, `{key: ${toNote} ${label}}`);
+  }
+
+  editorSet(text, savedStart);
+  onEdit();
+}
+
+function transposeToKey() {
+  const fromNote = document.getElementById('keyNote').value;
+  const toNote   = document.getElementById('transposeNote').value;
+  const toQual   = document.getElementById('transposeQuality').value;
+  const semitones = ((noteIndex(toNote) - noteIndex(fromNote)) % 12 + 12) % 12;
+  doTranspose(semitones, toNote, toQual);
+  document.getElementById('keyNote').value    = toNote;
+  document.getElementById('keyQuality').value = toQual;
+}
+
+function transposeBy(semitones) {
+  const curNote = document.getElementById('keyNote').value;
+  const curQual = document.getElementById('keyQuality').value;
+  const newIdx  = ((noteIndex(curNote) + semitones) % 12 + 12) % 12;
+  const newNote = NOTE_NAMES[newIdx];
+  doTranspose(semitones, newNote, curQual);
+  document.getElementById('keyNote').value       = newNote;
+  document.getElementById('transposeNote').value = newNote;
+}
+
+// ── Chord Palette ─────────────────────────────────────────────────────────────
+
+let currentPalette = 'top';
+
+// Navigate cursor left/right by one word in the editor
+function moveCursorByWord(direction) {
+  const ta  = editorEl;
+  const val = ta.value;
+  let   pos = ta.selectionStart;
+
+  if (direction === 'back') {
+    while (pos > 0 && /\s/.test(val[pos - 1])) pos--;
+    while (pos > 0 && !/\s/.test(val[pos - 1])) pos--;
+  } else {
+    while (pos < val.length && !/\s/.test(val[pos])) pos++;
+    while (pos < val.length && /\s/.test(val[pos]))  pos++;
+  }
+
+  savedStart = savedEnd = pos;
+  ta.selectionStart = ta.selectionEnd = pos;
+  ta.focus();
+}
+
+// Insert a chord token — routes through insertChord() so the field shows what was inserted
+function insertChordFromPill(chord) {
+  document.getElementById('chordInput').value = chord;
+  insertChord();
+}
+
+function pillHTML(chord) {
+  // onmousedown preventDefault keeps editor focus + cursor position when pill is clicked
+  return `<button class="cp-pill" onmousedown="event.preventDefault()" onclick="insertChordFromPill(${esc(JSON.stringify(chord))})">${esc(chord)}</button>`;
+}
+
+// Returns top-N chords by frequency from current editor text
+function getTopChords(text, n) {
+  n = n || 8;
+  const counts = {};
+  const re = /\[([^\]]+)\]/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const chord = m[1].trim();
+    if (chord) counts[chord] = (counts[chord] || 0) + 1;
+  }
+  return Object.entries(counts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, n)
+    .map(([chord]) => chord);
+}
+
+// Compute chord palette from current key + quality for a given style
+function getKeyChords(quality, palette) {
+  const note     = document.getElementById('keyNote').value;
+  const useFlats = shouldUseFlats(note, quality);
+  const rootIdx  = noteIndex(note);
+  function n(steps) { return noteAt(rootIdx + steps, useFlats); }
+
+  if (palette === 'pop') {
+    // Simple triads — the 6 most common pop chords
+    return quality === 'major'
+      ? [n(0), n(2)+'m', n(4)+'m', n(5), n(7), n(9)+'m']
+      : [n(0)+'m', n(3), n(5)+'m', n(7), n(8), n(10)];
+  }
+
+  if (palette === 'jazz') {
+    // Full extensions, V7 with dominant, VIIm7b5
+    return quality === 'major'
+      ? [n(0)+'maj7', n(2)+'m9', n(4)+'m7', n(5)+'maj7', n(7)+'7', n(9)+'m9', n(11)+'m7b5']
+      : [n(0)+'m9', n(2)+'m7b5', n(3)+'maj7', n(5)+'m9', n(7)+'7', n(8)+'maj7', n(10)+'7'];
+  }
+
+  // diatonic (with passing V/VII slash chord)
+  return quality === 'major'
+    ? [n(0), n(2)+'m7', n(4)+'m7', n(5)+'Maj7', n(7), n(9)+'m7', n(7)+'/'+n(11)]
+    : [n(0)+'m7', n(2)+'m7b5', n(3)+'Maj7', n(5)+'m7', n(7)+'m7', n(8)+'Maj7', n(10)];
+}
+
+function switchPalette(name) {
+  currentPalette = name;
+  document.querySelectorAll('.cp-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.palette === name);
+  });
+  updateChordPalette();
+}
+
+function updateChordPalette() {
+  const row  = document.getElementById('chordPaletteRow');
+  const qual = document.getElementById('keyQuality').value;
+
+  if (currentPalette === 'top') {
+    const chords = getTopChords(editorEl.value);
+    row.innerHTML = chords.length
+      ? chords.map(pillHTML).join('')
+      : '<span class="cp-empty">none yet — add [Chord] tokens</span>';
+    return;
+  }
+
+  row.innerHTML = getKeyChords(qual, currentPalette).map(pillHTML).join('');
+}
+
+document.getElementById('keyNote').addEventListener('change', updateChordPalette);
+document.getElementById('keyQuality').addEventListener('change', updateChordPalette);
+
+// Initial render on load
+renderPreview();
+updateChordPalette();
+</script>
+</body>
+</html>
