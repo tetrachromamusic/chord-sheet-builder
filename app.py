@@ -78,6 +78,14 @@ def extract_lyrics(html, url):
                 br.replace_with('\n')
             text = el.get_text('\n')
 
+    # Try <pre> blocks (common on chord/tab sites like Chordie, 4chords, etc.)
+    if not text:
+        for pre in soup.find_all('pre'):
+            t = pre.get_text('\n')
+            if len(t.split()) > 20:
+                text = t
+                break
+
     # Generic fallback: element with most <br> tags (typical lyrics pattern)
     if not text:
         best_el, best_score = None, 0
