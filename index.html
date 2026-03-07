@@ -105,6 +105,15 @@
     .chord-row { display: flex; gap: 6px; }
     .chord-row input { flex: 1; min-width: 0; font-family: 'SF Mono', 'Menlo', monospace; }
 
+    /* ── Chord find links (shown after lyrics import) ── */
+    .chord-find-links { display: flex; align-items: center; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+    .chord-find-link {
+      font-size: 11px; color: #4a7fc1; text-decoration: none;
+      border: 1px solid #c0cce0; border-radius: 4px; padding: 2px 7px;
+      white-space: nowrap; transition: all 0.1s;
+    }
+    .chord-find-link:hover { background: #f0f4ff; border-color: #4a7fc1; }
+
     /* ── Search results ── */
     #searchResults { margin-top: 10px; }
     .result-item {
@@ -290,7 +299,7 @@
     @media print {
       @page { margin: 2cm 2.5cm; }
 
-      body { background: #fff; overflow: visible; height: auto; }
+      body { background: #fff; overflow: visible; height: auto; display: block; }
 
       header, .sidebar, .editor-pane, .insert-bar, .chord-quick-bar, .pane-header { display: none !important; }
 
@@ -723,7 +732,13 @@ async function fetchLyrics() {
     editorSet(doc, 0);
     onEdit();
 
-    setStatus('✓ Lyrics loaded — add chords with [ChordName] in the editor.', 'success');
+    const q = encodeURIComponent(`${result.trackName || title} ${result.artistName || artist}`);
+    document.getElementById('searchResults').innerHTML =
+      `<div class="msg success">✓ Lyrics loaded — add chords with [ChordName].</div>` +
+      `<div class="chord-find-links"><span style="font-size:11px;color:#aaa">Find chords:</span>` +
+      `<a href="https://www.ultimate-guitar.com/search.php?search_type=title&value=${q}" target="_blank" rel="noopener" class="chord-find-link">Ultimate Guitar ↗</a>` +
+      `<a href="https://chordify.net/search/${q}" target="_blank" rel="noopener" class="chord-find-link">Chordify ↗</a>` +
+      `</div>`;
 
   } catch (e) {
     setStatus(`Request failed: ${e.message}`, 'error');
@@ -743,6 +758,57 @@ function switchImportTab(tab) {
   document.getElementById('searchResults').innerHTML = '';
 }
 
+// ── Chord-above-lyrics → ChordPro converter ──────────────────────────────────
+// Handles the common "chords on one line, lyrics below" format found on most
+// chord sites, e.g.:
+//   Am        G    F    C
+//   Today is gonna be the day
+// → [Am]Today is [G]gonna [F]be [C]the day
+
+const CHORD_TOKEN_RE = /^[A-G][#b]?(m(?:aj)?|min|dim|aug|sus|add)?[0-9b#]*(\/[A-G][#b]?)?$/;
+
+function isChordToken(t) { return CHORD_TOKEN_RE.test(t); }
+
+function isChordOnlyLine(line) {
+  const tokens = line.trim().split(/\s+/).filter(Boolean);
+  // Require 2+ tokens to avoid false-positives on single lyric words like "A"
+  return tokens.length >= 2 && tokens.every(isChordToken);
+}
+
+function mergeChordAboveLine(chordLine, lyricLine) {
+  const chords = [];
+  const re = /\S+/g;
+  let m;
+  while ((m = re.exec(chordLine)) !== null) chords.push({ chord: m[0], pos: m.index });
+  if (!chords.length) return lyricLine;
+
+  let result = '', lyricPos = 0;
+  for (const { chord, pos } of chords) {
+    const at = Math.min(pos, lyricLine.length);
+    if (at > lyricPos) { result += lyricLine.slice(lyricPos, at); lyricPos = at; }
+    result += `[${chord}]`;
+  }
+  return (result + lyricLine.slice(lyricPos)).trimEnd();
+}
+
+function convertChordAbove(text) {
+  const lines = text.split('\n');
+  const out = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    const next = lines[i + 1];
+    if (isChordOnlyLine(line) && next !== undefined && !isChordOnlyLine(next)) {
+      out.push(mergeChordAboveLine(line, next));
+      i += 2;
+    } else {
+      out.push(line);
+      i++;
+    }
+  }
+  return out.join('\n');
+}
+
 // ── URL import (via Flask proxy) ─────────────────────────────────────────────
 
 async function fetchFromUrl() {
@@ -760,9 +826,9 @@ async function fetchFromUrl() {
       setStatus(data.error || 'No lyrics found on that page.', 'error');
       return;
     }
-    editorSet(data.lyrics.trim(), 0);
+    editorSet(convertChordAbove(data.lyrics.trim()), 0);
     onEdit();
-    setStatus('✓ Lyrics imported — add chords with [ChordName].', 'success');
+    setStatus('✓ Imported — chords converted to [ChordName] format where detected.', 'success');
   } catch (e) {
     setStatus('Request failed: ' + e.message, 'error');
   }
